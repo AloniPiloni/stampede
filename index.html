@@ -84,9 +84,9 @@ h1{font-size:clamp(46px,9vw,78px);font-weight:900;letter-spacing:-.035em;line-he
 <div id="fail"></div>
 <script>
 'use strict';
-/* STAMPEDE iteration 06. One file, no dependencies, WebGL2.
+/* STAMPEDE iteration 07. One file, no dependencies, WebGL2.
    Sections: 1 maths, 2 meshes and prefabs, 3 world, 4 destruction, 5 audio, 6 simulation, 7 rendering, 8 input and UI */
-const VERSION='Iteration 06.1';
+const VERSION='Iteration 07';
 const $=s=>document.getElementById(s), canvas=$('view');
 function fatal(msg){$('fail').textContent=msg;$('fail').style.display='block';}
 const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
@@ -184,6 +184,20 @@ prefab('well0',P=>{P('cyl',0,.45,0,.95,.45,.95,C.stone);P('cyl',0,.86,0,.75,.06,
 for(let v=0;v<2;v++)prefab('boat'+v,P=>{const c=v?C.blue:C.red;P('box',0,.18,0,.75,.1,1.9,C.woodD);for(const q of [-1,1]){P('box',q*.82,.5,0,.07,.36,1.75,c,[0,0,-q*.25]);P('box',q*.38,.52,2.15,.07,.34,.62,c,[0,-q*.75,0]);}P('box',0,.5,-1.85,.8,.34,.07,c);P('box',0,.55,-.7,.75,.05,.25,C.plank);P('cyl',0,1.9,.4,.07,1.5,.07,C.wood);P('box',.02,2.1,-.35,.03,1.0,.7,C.cream);});
 prefab('dock0',P=>{for(let i=0;i<5;i++)P('box',0,.5,-1.45+i*.72,1.2,.06,.31,i%2?C.plank:C.wood);for(const x of [-1.1,1.1])for(const z of [-1.4,1.4])P('cyl',x,.55,z,.13,.65,.13,C.woodD);});
 for(const q of prefabs.house2)if(q.mt&&q.col[0]+q.col[1]+q.col[2]>1.9)q.mt=1; // the harbour is whitewashed, not brick
+/* Launch spots. Each belongs to its place: a grassy river bank, a rock ledge, a slipway, temple steps, a fallen roof.
+   All share one profile, rampRise(), so what is drawn and what is climbed always agree. */
+const RL=9.5,RW=3.1,RH=2.9,rampT=t=>Math.pow(t,1.35),rampSide=x=>{const q=clamp((RW+1.0-Math.abs(x))/1.0,0,1);return q*q*(3-2*q);};
+function rampRise(x,z){const t=z/RL+.5;if(t<0||t>1||Math.abs(x)>RW+1)return 0;return RH*rampT(t)*rampSide(x);}
+{const knoll=(rough)=>{const m=[],A=12,B=10,P=(i,j)=>{const x=(i/A*2-1)*(RW+1),z=(Math.min(j,B)/B-.5)*RL,h=rampRise(x,z*.9999);if(j>B)return V(x*1.04,-.3,RL/2+.5);const w=rough?.07*Math.sin(i*2.7+j*4.1)+.05*Math.sin(i*5.3-j*1.9):0;return V(x+(j===B?w:0),Math.max(-.12,h-.02+(h>.4?w*.4:0)-(i%A===0?.2:0)),z+(j===B?.25*Math.sin(i*1.9)*(rough?1:0):0));};
+  const N=(i,j)=>{const a=P(Math.max(0,i-1),j),b=P(Math.min(A,i+1),j),c=P(i,Math.max(0,j-1)),d=P(i,Math.min(B,j+1));return norm(cross(sub(d,c),sub(b,a)));};
+  for(let j=0;j<=B;j++)for(let i=0;i<A;i++){const a=P(i,j),b=P(i+1,j),c=P(i+1,j+1),d=P(i,j+1),lip=j===B,n=(p,q)=>lip?V(0,.15,1):N(p,q);m.push([a,n(i,j)],[c,n(i+1,j+1)],[b,n(i+1,j)],[a,n(i,j)],[d,n(i,j+1)],[c,n(i+1,j+1)]);}return m;};
+ prim.knoll=knoll(true);prim.slab=knoll(false);const one=1;
+ {const m=[],P=(i,j)=>{const z=(j/12-.5)*RL,x=(i-1)*(1.45+.3*Math.sin(j*1.7+i*2));return V(x,rampRise(0,z)+(i===1?.10:-.03),z);},up=V(0,.94,-.34);for(let j=0;j<12;j++)for(let i=0;i<2;i++){const a=P(i,j),b=P(i+1,j),c=P(i+1,j+1),d=P(i,j+1);m.push([a,up],[c,up],[b,up],[a,up],[d,up],[c,up]);}prim.trail=m;}
+ prefab('ramp0',P=>{P('knoll',0,0,0,one,one,one,[.42,.55,.24],null,13);P('trail',0,0,0,one,one,one,[.70,.54,.34],null,12);for(let i=0;i<7;i++)P('ball',-3+i,.9+(i%3)*.55,RL/2+.12,.62+(i%2)*.25,.50+(i%3)*.12,.42,i%2?[.46,.36,.25]:C.rock,[0,i,.3],7);for(const x of [-2.6,.4,2.3])P('grass',x,2.65*rampSide(x),RL/2-.7,.5,.34,.5,C.leaf2);});
+ prefab('ramp1',P=>{P('knoll',0,0,0,one,one,one,[.62,.60,.53],null,7);P('trail',0,0,0,one,one,one,[.70,.55,.36],null,12);for(let i=0;i<8;i++)P('box',-3.1+i*.88,.75+(i%3)*.6,RL/2+.12,.55,.62+(i%2)*.3,.40,i%2?C.rock:C.stoneD,[.1*(i%3),.3*i,.12*(i%2)],7);for(const q of [-1,1])for(let i=0;i<3;i++)P('ball',q*(RW+.75),.25+i*.32,-1+i*2,.7,.55,.8,C.rock,[0,i,0],7);});
+ prefab('ramp2',P=>{P('slab',0,-.03,0,one,one,one,C.plank,null,3);for(let i=0;i<9;i++){const t=(i+.5)/9,z=(t-.5)*RL;P('box',0,RH*rampT(t)+.03,z,RW-.1,.05,.10,C.woodD,[-Math.atan(RH/RL*1.35*Math.pow(t,.35)),0,0],3);}for(const x of [-2.9,0,2.9])P('cyl',x,1.45,RL/2+.15,.17,1.55,.17,C.woodD,null,3);P('box',0,2.65,RL/2+.12,3.2,.16,.12,C.wood,null,3);});
+ prefab('ramp3',P=>{P('slab',0,-.16,0,.98,.96,one,C.stone,null,2);for(let i=0;i<8;i++){const t=(i+1)/8,h=RH*rampT(t);P('box',0,h/2-.06,(t-.5)*RL-RL/16,RW,h/2,RL/16+.02,i%2?C.stone:mul(C.stone,.92),null,2);}for(const q of [-1,1]){P('box',q*(RW+.35),1.3,RL/2-.6,.4,1.75,.55,C.stoneD,null,2);P('ball',q*(RW+.35),3.35,RL/2-.6,.42,.42,.42,C.stone,null,2);}});
+ for(let v=0;v<2;v++)prefab('ramp'+(4+v),P=>{const rf=v?C.thatch:C.roof,mt=v?5:4;P('slab',0,.02,0,.96,one,one,rf,null,mt);for(let i=0;i<9;i++)P('box',-3+i*.75,.55+(i%3)*.65,RL/2+.1+(i%2)*.25,.5,.42,.32,i%3?C.plaster2:C.plaster,[.3*(i%3),i,.4*(i%2)],1);for(const x of [-2.2,.3,2.4])P('box',x,1.9,RL/2+.15,.11,1.1,.11,C.woodD,[.35,0,.2*x*.4],3);P('box',0,RH+.02,RL/2-.1,RW,.12,.14,C.woodD,null,3);});}
 /* Village houses. Same footprint, weight and score as the plain hut; different walls, roof, plants, ground and way of coming apart.
    2 Clay Village, 3 Windmill Hill, 4 Sunrise Hamlet, 5 Bamboo Bend, 6 Pumpkin Green, 7 Fig Hollow */
 {const walls=(P,w,m,y,h,t=.12,X=2.45,Z=1.95)=>{for(const q of [-1,1])P('box',q*(X+.6)/2,y,Z,(X-.6)/2,h,t,w,null,m);P('box',0,y+h-.24,Z,.62,.26,t,mul(w,.96),null,m);P('box',0,y,-Z,X,h,t,mul(w,.95),null,m);for(const q of [-1,1])P('box',q*X,y,0,t,h,Z,mul(w,.92),null,m);},
@@ -223,6 +237,9 @@ const ranges={},ST=12;
 
 /* ---------- 3. world ---------- */
 function basis(u,ang=0){const f=norm(cross(Math.abs(u[1])>.98?V(1,0,0):V(0,1,0),u)),r=norm(cross(f,u));return [add(mul(r,Math.cos(ang)),mul(f,Math.sin(ang))),add(mul(f,Math.cos(ang)),mul(r,-Math.sin(ang)))];}
+// height of whatever the elephant could be standing on
+function groundAt(u){let h=0;for(const q of world.ramps||[])if(dot(q.u,u)>arc(8)){const e=mul(sub(u,q.u),R);h=Math.max(h,rampRise(dot(e,q.F[0]),dot(e,q.F[2])));}return h;}
+let alt=0,vy=0,air=false,airT=0,climb=0,jumps=0,bestAir=0,flightHits=0;
 function offset(u,r,f,x,z){return norm(add(mul(u,R),add(mul(r,x),mul(f,z))));}
 function globe(){const y=rr(-1,1),a=rr(0,TAU),s=Math.sqrt(1-y*y);return V(s*Math.cos(a),y,s*Math.sin(a));}
 let objects=[],zones=[],near=[],falling=[],pieces=[],puffs=[];
@@ -320,7 +337,22 @@ function buildBig(){seed=77;objects=[];zones=[];uid=0;towns=[];parcels=[];roadGr
  const fauna=[];const settleDown=(kind,u,n,spread)=>{for(let i=0;i<n;i++){const [a1,b1]=basis(u,rr(0,TAU)),q=offsetFar(u,b1,rr(1,spread));if(water(q)>-1.5||grid.near(q,o=>dist(o.u,q)<o.rad+.4))continue;fauna.push([kind,q,a1]);}};
  for(const t of towns){const homes=objects.filter(o=>(o.type==='hut'||o.type==='barn')&&dist(o.u,t.u)<t.rad+4);for(let i=0;i<homes.length;i+=t.type==='village'?2:4)settleDown('chicken',homes[i].u,6,9);if(t.type==='temple')settleDown('monkey',t.u,5,16);if(t.type==='harbour'||t.type==='town')settleDown('bird',t.u,8,14);}
  parcels.forEach((p,i)=>{if(i%3===0)settleDown(i%2?'cow':'goat',offset(p.u,p.r,p.f,p.W+5,0),3,5);});WORLDS.big.fauna=fauna;
- finishBuild();}
+ const ramps=[],big3=o=>o.type==='hut'||o.type==='house'||o.type==='barn'||o.type==='stilt'||landmark[o.type],gone=new Set();
+ const ramp=(u,face,mesh,wet,force)=>{if(!wet&&water(u)>-2.5)return false;if(dist(u,c)<24||ramps.some(q=>dist(q.u,u)<15))return false;const f=tangent(face,u),r0=norm(cross(u,f)),clear=[];
+  for(const o of objects){const d=dist(o.u,u);if(d>24)continue;const e=mul(sub(o.u,u),R),x=dot(e,r0),z=dot(e,f),w=o.rad*o.s;if(Math.abs(x)<RW+.7+w*.8&&z>-RL/2-1-w&&z<RL/2+1.2+w){if(big3(o)){if(!force)return false;if(Math.abs(z)>RL/2+w*.6)continue;}clear.push(o);}else if(!force&&z<0&&z>-17&&Math.abs(x)<w*.8+1.6&&big3(o))return false;}
+  for(const o of clear)gone.add(o);objects=objects.filter(o=>!gone.has(o));ramps.push({u,F:[r0,u,f],mesh});return true;};
+ {ramp(offsetFar(c,F,29),town,'ramp4',false,true);
+  const set=(m,x,type,sc)=>{const u=offset(offsetFar(c,F,m),X,F,x,0);if(objects.some(o=>dist(o.u,u)<(o.rad+kinds[type][0])*.6))return;const o=place(u,type);o.F=[mul(X,-1),u,tangent(sub(c,u),u)];if(sc)o.s=sc;};
+  set(12.5,0,'stall',1);set(12,-4.6,'cart',1);set(12.6,4.8,'stall',1);for(let i=0;i<9;i++)set(16.5+(i%3)*1.9,-3.2+(i%5)*1.6,i%2?'pot':'crate');for(const q of [-1,1])set(20,q*5.5,'hay',1.3);}
+ const tries=(n,k,fn)=>{let got=0;for(let i=0;i<n&&got<k;i++)if(fn(i))got++;return got;};
+ for(const t of towns){const [a1,b1]=basis(t.u),at=(a,d)=>offsetFar(t.u,add(mul(a1,Math.cos(a)),mul(b1,Math.sin(a))),d),inward=u=>tangent(sub(t.u,u),u);
+  if(t.type==='village'){tries(80,2,i=>{const u=at(rr(0,TAU),t.rad+rr(-3,7));return ramp(u,inward(u),t.name==='Fig Hollow'||t.name==='Windmill Hill'?'ramp1':'ramp0');});tries(80,1,i=>{const u=at(rr(0,TAU),rr(12,22));return ramp(u,spin(inward(u),u,rr(-1.6,1.6)),t.name==='Clay Village'||t.name==='Windmill Hill'?'ramp4':'ramp5');});}
+  else if(t.type==='town'){tries(160,4,i=>{const u=at(rr(0,TAU),rr(17,40));return ramp(u,spin(inward(u),u,rr(-1.6,1.6)),'ramp4');});tries(120,3,i=>{const u=at(rr(0,TAU),t.rad+rr(-4,6));return ramp(u,inward(u),'ramp0');});}
+  else if(t.type==='harbour'){tries(900,3,i=>{const v=tangent(sub(t.u,sea.u),sea.u),u=offsetFar(sea.u,spin(v,sea.u,rr(-75,75)/sea.r),sea.r+rr(1,10));return ramp(u,sub(sea.u,u),'ramp2',true);});tries(80,2,i=>{const u=at(rr(0,TAU),rr(16,36));return ramp(u,inward(u),'ramp4');});}
+  else {const g=t.gates[0]||at(0,20);tries(40,1,i=>{const u=offsetFar(t.u,tangent(sub(g,t.u),t.u),15+i*.5);return ramp(u,inward(u),'ramp3');});tries(60,1,i=>{const u=at(rr(0,TAU),t.rad+rr(4,12));return ramp(u,inward(u),'ramp1');});}}
+ tries(2500,11,i=>{const u=globe(),w=water(u);if(w>-3.5||w<-7.5||dist(u,sea.u)<sea.r+16)return false;const q=mul(riverN,dot(u,riverN)>0?-1:1);return ramp(u,q,'ramp0');}); // river banks, facing the far side
+ tries(900,12,i=>{const u=globe();if(water(u)>-9||towns.some(t=>dist(t.u,u)<t.rad+14)||parcels.some(p=>dist(p.u,u)<15))return false;return ramp(u,basis(u,rr(0,TAU))[1],woods(u)>.2||i%2?'ramp1':'ramp0');}); // rock ledges in the wild
+ WORLDS.big.ramps=ramps;finishBuild();}
 function placeName(u){let t=null,b=1e9;for(const q of towns){const d=dist(q.u,u)-q.rad;if(d<b){b=d;t=q;}}const d=b+(t?t.rad:0);
  if(b<0){if(t.type==='town')return d<13?'Mango Town market square':d<36?'Mango Town old streets':'Mango Town outskirts';return t.name;}
  const w=water(u);if(w>0)return dist(u,sea.u)<sea.r+2?'Coral Sea':'Long River';if(b<34&&parcels.some(p=>dist(p.u,u)<13))return t.name+' fields';return woods(u)>.35?'Deep forest':b<14?t.name:woods(u)<-.3?'Open meadow':'Countryside';}
@@ -340,7 +372,7 @@ const earthy=u=>{let k=0;for(const t of towns)if(looks[t.name])k=Math.max(k,clam
 function finishBuild(){const big=world===WORLDS.big;if(big)for(const o of objects)if(o.type==='tree'||o.type==='palm'||o.type==='bamboo'){const lk=regionOf(o);if(lk&&(o.id*61)%100<80&&o.type!==lk.plant){o.type=lk.plant;[o.rad,o.points]=kinds[o.type];}}
  const far=h=>arc(Math.min(3*R,Math.sqrt(2*R*9)+Math.sqrt(2*R*h)+4)),farEnd=h=>arc(Math.sqrt(2*R*21)+Math.sqrt(2*R*h)+4);
  for(const o of objects){const hh=(heights[o.type]||1.6)*o.s;o.lim=far(hh);o.limEnd=farEnd(hh);if(!o.F){const [a,b]=basis(o.u,o.angle);o.F=[a,o.u,b];}const n=o.type==='hut'||o.type==='crop'?2:o.type==='barn'?1:prefabs[o.type+'2']?3:prefabs[o.type+'1']?2:1;o.mesh=o.type+(o.style!=null&&n>1?o.style%n:Math.min(n-1,Math.floor(o.variant*n)));const lk=big&&regionOf(o);if(lk&&lk[o.type])o.mesh=lk[o.type];else if(o.type==='barn'&&big)o.mesh='barn1';const t=.88+((o.id*37)%24)/100;o.tint=V(t,t*(.97+((o.id*13)%7)/100),t);}}
-function reset(){objects=world.template.map(o=>({...o,fade:0}));falling=[];pieces=[];puffs=[];beasts=[];for(const q of world.fauna||[])beast(q[0],q[1],q[2],null,true);rubbleN=0;rubbleAt=0;player=V(0,1,0);dir=V(0,0,-1);camDir=dir;sunT=norm(V(.8,0,.6));score=chain=chainTime=bestChain=broken=secondary=structures=trees=elapsed=distance=wade=shake=noticeTime=gait=ending=steer=steerIn=slow=slowCool=trumpetT=bump=0;nearAt=null;pace=16;kick=V();updateHud(true);}
+function reset(){objects=world.template.map(o=>({...o,fade:0}));falling=[];pieces=[];puffs=[];beasts=[];for(const q of world.fauna||[])beast(q[0],q[1],q[2],null,true);rubbleN=0;rubbleAt=0;player=V(0,1,0);dir=V(0,0,-1);camDir=dir;sunT=norm(V(.8,0,.6));score=chain=chainTime=bestChain=broken=secondary=structures=trees=elapsed=distance=wade=shake=noticeTime=gait=ending=steer=steerIn=slow=slowCool=trumpetT=bump=0;nearAt=null;pace=16;kick=V();alt=vy=airT=climb=jumps=bestAir=flightHits=0;air=false;updateHud(true);}
 let nearAt=null;function refreshNear(){if(nearAt&&dot(nearAt,player)>arc(5.2))return;nearAt=player;const lim=arc(61);near=objects.filter(o=>!o.dead&&dot(o.u,player)>lim);} // broad phase: rebuilt every ~5 m
 
 /* ---------- 4. destruction ---------- */
@@ -366,7 +398,7 @@ function crack(o,dmg,heading,from){o.hp=(o.hp===undefined?sturdy[o.type][0]:o.hp
  for(let i=0;i<5;i++)puff(add(hit,mul(F[0],cr(-1,1))),add(mul(o.u,cr(.5,2)),mul(h,cr(-3,1))),cr(.8,1.4),cr(.5,1),breaks[o.mesh]?breaks[o.mesh].dust:matOf[o.type]==='stone'?[.80,.77,.68]:[.82,.70,.52],.5);
  grit(hit,o.u,mul(h,-.4),22,[.6,.52,.42],.6);sound('stone',.45);sound(matIs(o),.7);if(!o.scared){o.scared=true;flushOut({...o,type:o.type==='barn'?'hut':o.type==='house'?'hut':o.type==='belltower'||o.type==='lighthouse'||o.type==='pagoda'||o.type==='windmill'?'belltower':o.type},mul(h,-1));}return false;}
 // the elephant meets something solid enough to matter
-function strike(o,to,heading){const sp=sturdy[o.type];if(sp&&sp[0]){
+function strike(o,to,heading){const sp=sturdy[o.type];if(air){pace=Math.max(8,pace*(1-(sp?sp[1]:0)*.35));smash(o,heading);return;}if(sp&&sp[0]){
   const away=tangent(sub(player,o.u),player),reach=o.rad*o.s+1.15;
   if(o.cool>elapsed||!crack(o,pace/15*Math.max(.4,dot(to,dir)),heading,mul(norm(mix(player,o.u,.6)),R))){
    player=norm(add(mul(o.u,Math.cos(reach/R)),mul(tangent(sub(player,o.u),o.u),Math.sin(reach/R)))); // never pass through what is still standing
@@ -414,7 +446,7 @@ function physics(dt){for(const d of pieces){const l=len(d.p),u=mul(d.p,1/l);d.v=
   d.life-=dt;
   if(d.hit&&len(d.v)>5){const p=norm(d.p),s=Math.min(.9,Math.max(...d.h));if(len(d.p)<R+6)for(const o of near){if(o.dead)continue;const q=o.rad*.85*o.s+s;if(dot(p,o.u)>1-q*q/(2*R*R)){const tough=sturdy[o.type]&&sturdy[o.type][0]>1;if(!tough||crack(o,.4,d.v,d.p))smash(o,d.v,1);d.hit=false;break;}}}
   // the elephant ploughs through loose debris
-  const e=sub(d.p,add(mul(player,R+1),mul(dir,1)));if(mode==='playing'&&dot(e,e)<4){d.v=add(mul(d.v,.3),add(mul(dir,cr(17,24)),add(mul(player,cr(3,7)),mul(norm(e),4))));d.w=V(cr(-9,9),cr(-9,9),cr(-9,9));d.rest=0;}}
+  const e=sub(d.p,add(mul(player,R+alt+1),mul(dir,1)));if(mode==='playing'&&dot(e,e)<4){d.v=add(mul(d.v,.3),add(mul(dir,cr(17,24)),add(mul(player,cr(3,7)),mul(norm(e),4))));d.w=V(cr(-9,9),cr(-9,9),cr(-9,9));d.rest=0;}}
  pieces=pieces.filter(d=>{if(d.rest>.25||d.life<=0){settle(d);return false;}return true;});
  for(const q of puffs){q.life-=dt;q.p=add(q.p,mul(q.v,dt));if(q.g)q.v=sub(q.v,mul(norm(q.p),20*dt));else q.v=mul(q.v,Math.exp(-2.2*dt));}puffs=puffs.filter(q=>q.life>0);}
 
@@ -482,17 +514,31 @@ function trumpet(){if(!ready()||trumpetT>0)return;trumpetT=6;try{const t=audio.c
 
 /* ---------- 6. simulation ---------- */
 const TURN=2.35; // rad/s at full lock (Prototype 01: 2.05)
+/* Speed is the only jump button. The elephant follows the ground up; where the ground drops away faster than it can fall, it flies.
+   In the air it goes through whatever it meets, so a jump can never strand it. */
+function vertical(dt){const g=groundAt(player);
+ if(!air){const d=g-alt;if(d<-.22){air=true;airT=0;flightHits=broken;vy=clamp(climb*1.42,0,11.5);if(vy>4.5){jumps++;trumpetT=Math.min(trumpetT,0);trumpet();for(let i=0;i<8;i++)puff(add(mul(player,R+alt),mul(dir,-1.5)),add(mul(player,cr(0,2)),mul(dir,cr(-4,1))),cr(.7,1.2),.8,[.78,.70,.52],.4);}}
+  else{const up=Math.min(d,13*dt);if(d>13*dt+.02)pace=Math.max(7,pace-14*dt);alt+=up;climb+=(up/dt-climb)*ease(18,dt);if(alt<.02&&g===0)alt=0;}}
+ if(air){airT+=dt;vy-=13*dt;alt+=vy*dt;if(alt<=g&&vy<0){alt=g;const hit=-vy;air=false;climb=0;if(airT>.4)land(hit);vy=0;}}}
+function land(hit){const wet=water(player)>0,k=clamp(hit/11,.35,1),reach=3.5+6.5*k,under=mul(player,R);bestAir=Math.max(bestAir,airT);shake=1;bump=2.4*k;pace*=.86;if(slowCool<=0){slow=.10*k;slowCool=.5;}
+ if(wet){splash(under,player,26,2.2);sound('water',1);}
+ else{for(let i=0;i<22;i++){const a=i/22*TAU,[x,z]=basis(player,a),v=add(x,mul(z,.01));puff(add(under,mul(x,2)),add(mul(x,cr(7,12)*k),mul(player,cr(.2,1.4))),cr(.9,1.6),cr(.6,1),[.74,.65,.49],.55);}grit(add(under,mul(player,.3)),player,mul(dir,.6),34,[.50,.42,.30],1);}
+ if(ready()){tone('sine',62,20,.9*k,.6);hiss('lowpass',260,.8,.7*k,.55);}sound('stone',1);
+ // the shockwave flattens what is close and cracks what is sturdy further out
+ for(const o of near){if(o.dead)continue;const d=dist(o.u,player)-o.rad*o.s;if(d>reach)continue;const away=tangent(add(sub(o.u,player),mul(dir,.002)),o.u),sp=sturdy[o.type],tough=sp?(o.hp===undefined?sp[0]:o.hp):0,blow=2.3*k*(1-.75*clamp(d/reach,0,1));if(blow>=tough)smash(o,away,1);else if(blow>.35)crack(o,blow,away,mul(player,R));}
+ for(const q of pieces){const e=sub(q.p,under),l=len(e);if(l<reach+3){q.v=add(q.v,add(mul(norm(e),9*k),mul(player,cr(4,10)*k)));q.rest=0;}}
+ panic(player,34);const n=broken-flightHits;notice(n>=12?'EARTHQUAKE!':n>=5?'Crash landing!':wet?'Belly flop!':'Touchdown!',true);}
 function tick(real){if(mode==='playing'){
   elapsed+=real;slowCool-=real;trumpetT-=real;let dt=real;if(slow>0){slow-=real;dt*=.22;} // impact freeze never stretches the round clock
   const want=clamp(steerIn+(byTilt?tiltIn:0)+(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),-1,1);steer+=(want-steer)*ease(16,real);
   const r=norm(cross(dir,player)),old=player,top=(16+Math.min(chain,18)*.16)*(1-wade*.12);pace+=(top-pace)*ease(2.6,dt);const speed=pace;dir=add(mul(dir,Math.cos(steer*TURN*dt)),mul(r,Math.sin(steer*TURN*dt)));
-  player=norm(add(mul(player,Math.cos(speed*dt/R)),mul(dir,Math.sin(speed*dt/R))));if(dot(kick,kick)>.05){player=norm(add(player,mul(kick,dt/R)));kick=mul(kick,Math.exp(-6*dt));}dir=tangent(dir,player);sunT=tangent(sunT,player);camDir=tangent(mix(tangent(camDir,player),dir,ease(5.5,dt)),player);
-  distance+=speed*dt;wade+=(clamp(water(player)/3,0,1)-wade)*ease(8,dt);chainTime-=dt;if(chainTime<=0)chain=0;const g0=Math.floor(gait/Math.PI);gait+=dt*(2.8+speed*.42);if(Math.floor(gait/Math.PI)!==g0){shake=Math.max(shake,.1);const side=norm(cross(dir,player));if(water(player)>0){splash(mul(player,R+.1),player,7,1);sound('water',.35);}else step();if(water(player)<=0)for(const s of [-1,1])puff(add(mul(player,R+.2),add(mul(side,s*.8),mul(dir,-1))),add(mul(player,.8),mul(dir,2)),.65,.7,[.78,.70,.50],.32);}
-  refreshNear();for(const o of near){if(o.dead)continue;const reach=o.rad*o.s+1.15;if(dot(player,o.u)>1-reach*reach/(2*R*R)){const to=norm(sub(o.p,mul(old,R)));strike(o,to,dot(to,dir)>.15?dir:norm(add(dir,to)));}}
+  player=norm(add(mul(player,Math.cos(speed*dt/R)),mul(dir,Math.sin(speed*dt/R))));if(dot(kick,kick)>.05){player=norm(add(player,mul(kick,dt/R)));kick=mul(kick,Math.exp(-6*dt));}vertical(dt);dir=tangent(dir,player);sunT=tangent(sunT,player);camDir=tangent(mix(tangent(camDir,player),dir,ease(5.5,dt)),player);
+  distance+=speed*dt;wade+=((alt>.3?0:clamp(water(player)/3,0,1))-wade)*ease(8,dt);if(!air)chainTime-=dt;if(chainTime<=0)chain=0;const g0=Math.floor(gait/Math.PI);gait+=dt*(2.8+speed*.42)*(air?.35:1);if(!air&&Math.floor(gait/Math.PI)!==g0){shake=Math.max(shake,.1);const side=norm(cross(dir,player));if(water(player)>0){splash(mul(player,R+.1),player,7,1);sound('water',.35);}else step();if(water(player)<=0)for(const s of [-1,1])puff(add(mul(player,R+alt+.2),add(mul(side,s*.8),mul(dir,-1))),add(mul(player,.8),mul(dir,2)),.65,.7,[.78,.70,.50],.32);}
+  refreshNear();for(const o of near){if(o.dead||alt>.4&&alt>(heights[o.type]||1.4)*o.s*.92)continue;const reach=o.rad*o.s+1.15;if(dot(player,o.u)>1-reach*reach/(2*R*R)){const to=norm(sub(o.p,mul(old,R)));strike(o,to,dot(to,dir)>.15?dir:norm(add(dir,to)));}}
   dir=tangent(dir,player);camDir=tangent(camDir,player);
   fell(dt);physics(dt);live(dt);
   if(duration&&elapsed>=duration){elapsed=duration;mode='ending';ending=0;steerIn=0;$('stick').style.display='none';$('hud').classList.remove('on');trumpetT=0;trumpet();notice('Time!',true);}
- }else if(mode==='ending'||mode==='results'){ending+=real;const dt=real*(ending<1.4?.35:1);refreshNear();fell(dt);physics(dt);live(dt);if(mode==='ending'&&ending>1.5)finish();}
+ }else if(mode==='ending'||mode==='results'){ending+=real;const dt=real*(ending<1.4?.35:1);refreshNear();if(air)vertical(dt);fell(dt);physics(dt);live(dt);if(mode==='ending'&&ending>1.5)finish();}
  if(mode!=='menu'){shake*=Math.exp(-5*real);bump*=Math.exp(-9*real);noticeTime-=real;const n=$('notice').style;n.opacity=mode==='results'?0:clamp(noticeTime*4,0,1);n.transform=`translate(-50%,-50%) scale(${1+.35*Math.max(0,noticeTime-.65)})`;updateHud();}}
 let shown={},zoneT=0;function set(id,v){if(shown[id]!==v){shown[id]=v;$(id).textContent=v;}}
 function updateHud(force){set('score',score.toLocaleString('en-US'));set('time',duration?String(Math.max(0,Math.ceil(duration-elapsed))):'∞');$('fill').style.transform=`scaleX(${duration?Math.max(0,1-elapsed/duration):1})`;$('chainfill').style.transform=`scaleX(${clamp(chainTime/chainWindow,0,1)})`;set('mult','×'+multiplier());set('count',broken+' destroyed');$('clock').classList.toggle('low',!!duration&&duration-elapsed<=10);
@@ -586,34 +632,35 @@ const SM=1536,smTex=gl.createTexture(),smFb=gl.createFramebuffer();gl.bindTextur
 function drawObject(o,F,tint,fade){const S=V(o.s,o.s,o.s);if(!o.parts)return inst(o.mesh,o.p,F,S,tint,fade);
  for(const a of o.parts)inst(a.mesh,add(o.p,inFrame(F,mul(a.p,o.s))),a.q?a.q.map(v=>inFrame(F,v)):F,mul(a.s,o.s),V(a.col[0]*tint[0]*.92,a.col[1]*tint[1]*.92,a.col[2]*tint[2]*.92),fade+(a.mesh==='spr'||a.mesh==='fol'||a.mesh==='grass'||a.mesh==='frond'?0:a.mt*2));}
 function elephant(t){const u=player,f=dir,r=norm(cross(f,u)),run=mode==='menu'?0:1,g=mode==='menu'?t*1.2:gait,hide=[.47,.435,.41],legs=[.44,.395,.355],ivory=[.86,.80,.66],SK=16;
- const pitch=(run?Math.sin(g*2)*.028:0)-bump*.055,roll=steer*.13+(run?Math.sin(g)*.045:0),bob=run?Math.abs(Math.sin(g))*.11:Math.sin(t*1.6)*.02,L=euler(pitch,0,roll),F=L.map(v=>inFrame([r,u,f],v)),O=mul(u,R+bob-wade*.75);
+ const pitch=(run&&!air?Math.sin(g*2)*.028:0)-bump*.055*(bump>1.7?-1.4:1)-(air?clamp(vy*.040,-.34,.36):clamp(climb*.045,0,.36)),roll=steer*.13+(run?Math.sin(g)*.045:0),bob=run?(air?0:Math.abs(Math.sin(g))*.11)+alt:Math.sin(t*1.6)*.02,L=euler(pitch,0,roll),F=L.map(v=>inFrame([r,u,f],v)),O=mul(u,R+bob-wade*.75);
  const E=(mesh,x,y,z,a,b,c,col,rot,m=SK)=>inst(mesh,add(O,inFrame(F,V(x,y,z))),rot?euler(...rot).map(v=>inFrame(F,v)):F,V(a,b,c),col,m);
  E('body',0,0,0,1,1,1,hide);
- for(const s of [-1,1])for(const k of [-1,1]){const ph=g+(s*k>0?0:Math.PI),sw=run?Math.sin(ph)*.5:0,lift=run?Math.max(0,Math.cos(ph))*.26:0,x=s*(k>0?.70:.66),z=k>0?.98:-1.22,fl=run?Math.max(0,Math.cos(ph))*.5:0;
+ for(const s of [-1,1])for(const k of [-1,1]){const ph=g+(s*k>0?0:Math.PI),fly=air?clamp(airT*4,0,1):0,sw=run?Math.sin(ph)*.5*(1-fly)+fly*(k>0?.75:-.65):0,lift=run?Math.max(0,Math.cos(ph))*.26*(1-fly)+fly*.22:0,x=s*(k>0?.70:.66),z=k>0?.98:-1.22,fl=run?Math.max(0,Math.cos(ph))*.5:0;
   E('smooth',x*.96,2.25,z+sw*.12,.50,k>0?.98:.92,k>0?.60:.74,hide,[-sw*.25,0,-s*.06]);                                  // shoulder or haunch
   E('leg',x,1.42+lift*.6,z+sw*.38,.40,.72,.42,legs,[-sw*.55,0,0]);E('leg',x,.62+lift,z+sw*.86-fl*.22,.37,.64,.39,legs,[-sw*.30+fl*.8,0,0]); // upper leg, then lower leg that folds as it lifts
   for(let i=-1;i<2;i++)E('ball',x+i*.17,.10+lift,z+sw*.95-fl*.3+.33,.085,.08,.06,ivory,null,0);}
  const nod=run?Math.sin(g*2+.8)*.06:Math.sin(t*.9)*.04,look=steer*.30,Q=[nod,look,0],hx=look*.35,hy=3.42,hz=1.78,H=euler(...Q),W=v=>add(V(hx,hy,hz),inFrame(H,v)),HE=(m,x,y,z,a,b,c,col,rot=[0,0,0],mm=SK)=>{const p=W(V(x,y,z)),l=euler(...rot).map(v=>inFrame(H,v)).map(v=>inFrame(F,v));inst(m,add(O,inFrame(F,p)),l,V(a,b,c),col,mm);};
  HE('head',0,0,0,.92,1.02,1,hide);HE('smooth',0,.62,.12,.62,.48,.66,hide);
- const flap=(run?.62+Math.sin(g)*.20:.60+Math.sin(t*1.3)*.20)+bump*.2;for(const s of [-1,1]){HE('ear',s*.66,.12,-.02,s*1.02,1.22,.9,[.47,.425,.40],[0,s*flap*.75,s*.10]);HE('ball',s*.72,.26,.74,.085,.085,.085,[.10,.06,.035],undefined,0);HE('smooth',s*.72,.33,.72,.15,.09,.16,hide);HE('smooth',s*.70,.20,.72,.14,.07,.15,hide);
+ const flap=(run?.62+Math.sin(g)*.20:.60+Math.sin(t*1.3)*.20)+bump*.2+(air?.35+Math.sin(t*22)*.22:0);for(const s of [-1,1]){HE('ear',s*.66,.12,-.02,s*1.02,1.22,.9,[.47,.425,.40],[0,s*flap*.75,s*.10]);HE('ball',s*.72,.26,.74,.085,.085,.085,[.10,.06,.035],undefined,0);HE('smooth',s*.72,.33,.72,.15,.09,.16,hide);HE('smooth',s*.70,.20,.72,.14,.07,.15,hide);
   HE('smooth',s*.42,-.48,.88,.20,.20,.30,hide,[.4,0,0]);for(let i=0;i<11;i++){const q=i/10;HE('smooth',s*(.44+q*.16-q*q*.10),-.62-.42*q+q*q*.40,1.02+q*1.0,.105*(1-q*.72),.105*(1-q*.72),.12,ivory,undefined,0);}}
- const raise=mode==='ending'||mode==='results'||trumpetT>5?1:0;trunkUp+=(raise-trunkUp)*.12;let p=V(0,-.34,1.18),a=-.45;for(let i=0;i<30;i++){const w=.325-i*.0075;HE('smooth',p[0],p[1],p[2],w,w,w*.95,hide);const curl=(i<19?-.06:.078)*(1-trunkUp)+trunkUp*.10;a+=curl;p=add(p,V(Math.sin(t*2.2+i*.15)*.009+steer*.0055*i*.5,Math.sin(a)*.09,Math.cos(a)*.09));}
+ const raise=mode==='ending'||mode==='results'||trumpetT>5||air?1:0;trunkUp+=(raise-trunkUp)*.12;let p=V(0,-.34,1.18),a=-.45;for(let i=0;i<30;i++){const w=.325-i*.0075;HE('smooth',p[0],p[1],p[2],w,w,w*.95,hide);const curl=(i<19?-.06:.078)*(1-trunkUp)+trunkUp*.10;a+=curl;p=add(p,V(Math.sin(t*2.2+i*.15)*.009+steer*.0055*i*.5,Math.sin(a)*.09,Math.cos(a)*.09));}
  for(let i=0;i<9;i++)E('smooth',Math.sin(t*3+i*.3)*.03*i,2.95-i*.16,-2.0-Math.sin(i*.5)*.14,.065-i*.004,.11,.065-i*.004,hide);for(let i=0;i<3;i++)E('ball',Math.sin(t*3+2.7)*.25,1.48-i*.1,-2.05,.05,.15,.05,[.09,.08,.07],[0,i,.1*i],0);}
-let trunkUp=0,camKick=0,endSpin=0;
+let trunkUp=0,camKick=0,endSpin=0,camAlt=0,camAir=0;
 function draw(t,dt=1/60){draws=tris=0;const q=tiers[tier],cw=canvas.clientWidth||1,chh=canvas.clientHeight||1,dpr=Math.min(q.dpr,devicePixelRatio||1),w=Math.round(cw*dpr),h=Math.round(chh*dpr);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
  const u=player,asp=w/h,port=asp<1,rgt=norm(cross(camDir,u)),sun=norm(add(mul(u,.80),mul(sunT,.62)));let eye,target,shift=[0,0];
  // hold a minimum horizontal field of view, so portrait does not turn into a keyhole
  camKick+=((mode==='playing'?Math.min(chain,18)/18*.07:0)-camKick)*ease(3,dt);const vf=2*Math.atan(Math.max(Math.tan(.55+camKick),Math.tan(.42+camKick)/asp));
  if(mode==='menu'){const a=.75+Math.sin(t*.18)*.45,d=mul(add(mul(dir,Math.cos(a)),mul(rgt,Math.sin(a))),port?12:8.6);eye=add(mul(u,R+2.7),d);target=mul(u,R+2.2);shift=port?[0,-.42]:[-.45,0];}
  else{const e=mode==='playing'?0:clamp(ending/2.6,0,1),k=e*e*(3-2*e);if(mode==='playing')endSpin=0;else endSpin+=dt*.12*k;const cd=endSpin?spin(camDir,u,endSpin):camDir,back=(port?12:10.2)+k*13,high=(port?7.6:6)+k*13;const n=shake*.28;
-  eye=add(add(mul(u,R+high+Math.sin(t*47)*n),mul(cd,-back)),mul(rgt,Math.sin(t*39)*n+steer*-.9));target=add(add(mul(u,R+(port?1.2:1.9)),mul(cd,(port?6:7.5)*(1-k))),mul(rgt,steer*2.2));shift=[port?0:-.38*k,port?-.35*k:0];}
+  camAlt+=(alt-camAlt)*ease(air?7:10,dt);camAir+=((air?1:0)-camAir)*ease(3.5,dt);
+  eye=add(add(mul(u,R+high+camAlt*.62+Math.sin(t*47)*n),mul(cd,-back-camAir*2.6)),mul(rgt,Math.sin(t*39)*n+steer*-.9));target=add(add(mul(u,R+(port?1.2:1.9)+camAlt*.62),mul(cd,(port?6:7.5)*(1-k))),mul(rgt,steer*2.2));shift=[port?0:-.38*k,port?-.35*k:0];}
  const far=260,nr=.3,ct=1/Math.tan(vf/2),proj=[ct/asp,0,0,0,0,ct,0,0,shift[0],shift[1],(far+nr)/(nr-far),-1,0,0,2*far*nr/(nr-far),0],view=look(eye,target,u),vp=matmul(proj,view);
  const X=V(view[0],view[4],view[8]),Y=V(view[1],view[5],view[9]),Z=V(view[2],view[6],view[10]);
  // gather visible instances
  for(const k in buckets){const b=buckets[k];b.n=b.near=0;b.soft=false;}
  const S=1/42,lz=sun,lx=norm(cross(u,lz)),ly=cross(lz,lx),ce=add(mul(u,R),mul(camDir,mode==='playing'?14:0)),lm=new Float32Array([lx[0]*S,ly[0]*S,-lz[0]/70,0,lx[1]*S,ly[1]*S,-lz[1]/70,0,lx[2]*S,ly[2]*S,-lz[2]/70,0,-dot(lx,ce)*S,-dot(ly,ce)*S,dot(lz,ce)/70,1]);
  const tanH=Math.tan(vf/2)*asp*(1+Math.abs(shift[0])),seen=(px,py,pz,m)=>{const dx=px-eye[0],dy=py-eye[1],dz=pz-eye[2],z=-(dx*Z[0]+dy*Z[1]+dz*Z[2]);return z>-m&&Math.abs(dx*X[0]+dy*X[1]+dz*X[2])<Math.max(0,z)*tanH+m;};
- const chest=mul(u,R+2.2),ray=sub(chest,eye),rl=dot(ray,ray),lk=mode==='playing'?'lim':'limEnd';
+ const chest=mul(u,R+2.2+alt),ray=sub(chest,eye),rl=dot(ray,ray),lk=mode==='playing'?'lim':'limEnd';
  const late=[],sc=arc(56),cu=norm(ce),emit=o=>{
   if(o.type==='windmill'){const a=t*.9+o.id,F=o.F;inst('rotor0',add(o.p,add(mul(o.u,7.4*o.s),mul(F[2],1.95*o.s))),[add(mul(F[0],Math.cos(a)),mul(o.u,Math.sin(a))),add(mul(o.u,Math.cos(a)),mul(F[0],-Math.sin(a))),F[2]],V(o.s,o.s,o.s),V(1,1,1));}
   // anything between the camera and the elephant dissolves instead of blocking the view
@@ -623,6 +670,7 @@ function draw(t,dt=1/60){draws=tris=0;const q=tiers[tier],cw=canvas.clientWidth|
  for(const f of falling){const o=f.o;if(dot(o.u,u)<o[lk]||!seen(o.p[0],o.p[1],o.p[2],15))continue;const F=o.F.map(v=>spin(v,f.axis,f.a));drawObject(o,F,f.a>=topples[o.type]?mul(o.tint,.9):o.tint,0);}
  for(const d of pieces)inst(d.mesh,d.p,d.ax,d.h,d.col,d.sm*2);
  for(const b of beasts)if(dot(b.u,u)>(b.kind==='chicken'||b.kind==='bird'&&!b.y?arc(38):arc(58))&&seen(b.u[0]*R,b.u[1]*R,b.u[2]*R,3))drawBeast(b,t);
+ for(const q of world.ramps||[])if(dot(q.u,u)>arc(58)&&seen(q.u[0]*R,q.u[1]*R,q.u[2]*R,8))inst(q.mesh,mul(q.u,R),q.F,V(1,1,1),V(1,1,1));
  elephant(t);
  for(const k in buckets)buckets[k].near=buckets[k].n;
  for(const o of late)emit(o);
@@ -636,7 +684,7 @@ function draw(t,dt=1/60){draws=tris=0;const q=tiers[tier],cw=canvas.clientWidth|
  common(pSolid);drawBuckets(false);common(pObj);drawBuckets(true);
  common(pGround);gl.bindVertexArray(world.vao);gl.drawElements(gl.TRIANGLES,world.groundN,gl.UNSIGNED_INT,0);draws++;tris+=world.groundN/3;gl.bindVertexArray(vao);
  gl.depthFunc(gl.LEQUAL);gl.useProgram(pSky.p);gl.uniform3fv(pSky.u.up,u);gl.uniform3fv(pSky.u.sun,sun);gl.uniform1f(pSky.u.time,t);gl.uniform1i(pSky.u.ta,1);const tx=asp/ct,ty=1/ct;gl.uniform3fv(pSky.u.rx,mul(X,tx));gl.uniform3fv(pSky.u.ry,mul(Y,ty));gl.uniform3fv(pSky.u.rz,add(mul(Z,-1),add(mul(X,shift[0]*tx),mul(Y,shift[1]*ty))));gl.drawArrays(gl.TRIANGLES,ranges.quad.first,6);draws++;
- const b=buckets.quad;if(b&&b.n){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.useProgram(pPuff.p);gl.uniformMatrix4fv(pPuff.u.vp,false,vp);gl.uniform1i(pPuff.u.ta,1);gl.uniform1f(pPuff.u.rad,R);gl.uniform3fv(pPuff.u.eye,eye);gl.uniform3fv(pPuff.u.hero,mul(player,R+2));gl.uniform3fv(pPuff.u.rx,X);gl.uniform3fv(pPuff.u.ry,Y);drawBucket('quad',b);gl.depthMask(true);}}
+ const b=buckets.quad;if(b&&b.n){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.useProgram(pPuff.p);gl.uniformMatrix4fv(pPuff.u.vp,false,vp);gl.uniform1i(pPuff.u.ta,1);gl.uniform1f(pPuff.u.rad,R);gl.uniform3fv(pPuff.u.eye,eye);gl.uniform3fv(pPuff.u.hero,mul(player,R+2+alt));gl.uniform3fv(pPuff.u.rx,X);gl.uniform3fv(pPuff.u.ry,Y);drawBucket('quad',b);gl.depthMask(true);}}
 // adaptive quality. If two steps down buy nothing (Low Power Mode caps Safari at 30 fps), quality is restored and locked.
 const tiers=[{dpr:2,shadow:1,grass:2},{dpr:1.6,shadow:1,grass:2},{dpr:1.25,shadow:1,grass:1},{dpr:1.1,shadow:0,grass:1},{dpr:.9,shadow:0,grass:0}];let tier=0,adapt={t:0,n:0,base:0,from:0,lock:false,capped:false,log:{}};
 function quality(ms){if(mode==='playing'){const g=adapt.log[tier]||(adapt.log[tier]=[0,0]);g[0]+=ms;g[1]++;}if(adapt.lock||mode!=='playing')return;adapt.t+=ms;adapt.n++;if(adapt.t<1500)return;const avg=adapt.t/adapt.n;adapt.t=adapt.n=0;if(avg<20)return;if(!adapt.base){adapt.base=avg;adapt.from=tier;}else if(tier-adapt.from>=2){if(avg>adapt.base*.92){tier=adapt.from;adapt.lock=adapt.capped=true;return;}adapt.base=0;return;}if(tier<tiers.length-1)tier++;else adapt.lock=true;}
@@ -696,8 +744,8 @@ let lock=null;async function stayAwake(){try{lock=await navigator.wakeLock.reque
 function perfText(){if(frames.length<30)return '';const s=frames.slice().sort((a,b)=>a-b),avg=s.reduce((a,b)=>a+b,0)/s.length,p99=s[Math.floor(s.length*.99)];return `${Math.round(1000/avg)} fps average, ${Math.round(1000/p99)} fps in the slowest 1%, quality ${tiers.length-tier}/${tiers.length}${adapt.capped?', frame rate looks capped (Low Power Mode?)':''}\nBy quality level: ${Object.entries(adapt.log).filter(([,g])=>g[1]>20).map(([k,g])=>`${tiers.length-k}: ${Math.round(1000*g[1]/g[0])} fps`).join(', ')}. ${window.top===window?'Own page':'Preview'}`;}
 function finish(){mode='results';sleepOk();$('hud').classList.remove('on');$('stick').style.display='none';let best=score,fresh=false;if(duration){try{const key='stampede-best-'+(worldKey==='big'?'big-':'')+duration,old=Number(localStorage.getItem(key)||0);fresh=score>old&&old>0;best=Math.max(score,old);localStorage.setItem(key,best);}catch(e){}}
  $('heading').textContent=score.toLocaleString('en-US');$('description').textContent=fresh?'New best. Nothing is safe.':broken<20?'A light stroll, by elephant standards.':'Total chaos.';
- $('stats').innerHTML=`<b>${broken}</b> destroyed, <b>${structures}</b> structures, <b>${trees}</b> trees<br><b>${secondary}</b> chain-reaction hits, longest chain <b>${bestChain}</b><br><b>${Math.round(distance)} m</b> rampaged${duration?`, best score <b>${best.toLocaleString('en-US')}</b>`:''}`;$('go').textContent='Stampede again';$('perf').textContent=perfText();$('copy').style.display='inline-block';$('copy').textContent='Copy test report';$('overlay').style.display='flex';}
-$('copy').onclick=async()=>{const s=`STAMPEDE ${VERSION}, ${world.name}\nScore ${score}, ${duration?duration+' s':'free roam'}, steering ${steeringLine()}, ${broken} destroyed, ${secondary} secondary, longest chain ${bestChain}\n${perfText()}\nView ${innerWidth}x${innerHeight} @${devicePixelRatio}\n${navigator.userAgent}`;try{await navigator.clipboard.writeText(s);$('copy').textContent='Copied';}catch(e){$('copy').textContent='Copy blocked, take a screenshot';}};
+ $('stats').innerHTML=`<b>${broken}</b> destroyed, <b>${structures}</b> structures, <b>${trees}</b> trees<br><b>${secondary}</b> chain-reaction hits, longest chain <b>${bestChain}</b><br>${jumps?`<b>${jumps}</b> jump${jumps>1?'s':''}, longest <b>${bestAir.toFixed(1)} s</b> in the air<br>`:''}<b>${Math.round(distance)} m</b> rampaged${duration?`, best score <b>${best.toLocaleString('en-US')}</b>`:''}`;$('go').textContent='Stampede again';$('perf').textContent=perfText();$('copy').style.display='inline-block';$('copy').textContent='Copy test report';$('overlay').style.display='flex';}
+$('copy').onclick=async()=>{const s=`STAMPEDE ${VERSION}, ${world.name}\nScore ${score}, ${duration?duration+' s':'free roam'}, steering ${steeringLine()}, ${broken} destroyed, ${secondary} secondary, longest chain ${bestChain}, ${jumps} jumps, longest ${bestAir.toFixed(1)} s\n${perfText()}\nView ${innerWidth}x${innerHeight} @${devicePixelRatio}\n${navigator.userAgent}`;try{await navigator.clipboard.writeText(s);$('copy').textContent='Copied';}catch(e){$('copy').textContent='Copy blocked, take a screenshot';}};
 $('stop').onclick=()=>{if(mode==='playing'){ending=1.4;finish();}};
 document.querySelectorAll('[data-sec]').forEach(b=>b.onclick=()=>{selected=Number(b.dataset.sec);document.querySelectorAll('[data-sec]').forEach(x=>x.classList.toggle('active',x===b));});
 $('go').onclick=async()=>{if(busy||mode==='playing'||mode==='ending')return;initAudio();if(control==='tilt'&&matchMedia('(pointer:coarse)').matches){busy=true;const good=await enableTilt();busy=false;if(!good)return;calibrate();}$('diag').hidden=true;stayAwake();duration=selected;reset();frames=[];adapt.t=adapt.n=0;adapt.log={};startSteering();mode='playing';$('hud').classList.add('on');$('overlay').style.display='none';$('notice').style.opacity=0;initAudio();setTimeout(trumpet,60);};
