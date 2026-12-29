@@ -39,7 +39,14 @@ h1{font-size:clamp(46px,9vw,78px);font-weight:900;letter-spacing:-.035em;line-he
 .choice button.active{background:#fff3cf;color:#2b2416;border-color:#fff3cf}
 #go{border:0;border-radius:14px;background:#ee5226;font-size:22px;font-weight:900;padding:0 34px;min-height:56px;box-shadow:0 5px 0 #9c2c10}#go:active{transform:translateY(3px);box-shadow:0 2px 0 #9c2c10}
 #control[hidden]{display:none}#more{border:0;background:none;text-decoration:underline;font-size:14px;min-height:44px;padding:0 14px}#copy{display:none;border:0;background:none;text-decoration:underline;font-size:14px;min-height:44px;padding:0 14px}
-#panel #note{font-size:17px;font-weight:800;color:#fff;background:#b8391c;border-radius:14px;padding:12px 14px}#note:empty{display:none}#stick.tilt{display:block;left:50%!important;top:auto!important;bottom:max(16px,env(safe-area-inset-bottom));transform:translate(-50%,0);opacity:.75}
+#panel #note{font-size:17px;font-weight:800;color:#fff;background:#b8391c;border-radius:14px;padding:12px 14px}#note:empty{display:none}#coach{position:absolute;left:50%;bottom:17%;width:190px;height:150px;margin-left:-95px;pointer-events:none;opacity:0;transition:opacity .22s}#coach.on{opacity:1}
+#coach .ph{position:absolute;left:50%;top:50%;width:62px;height:112px;margin:-56px 0 0 -31px;border-radius:13px;border:4px solid #fff;background:#17302acc;box-shadow:0 4px 22px #0009;animation:rock 1.5s ease-in-out infinite}
+#coach .ph:after{content:"";position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border-radius:50%;background:#ffd45e;animation:roll 1.5s ease-in-out infinite}
+#coach svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 2px 5px #000a)}
+#coach path{fill:none;stroke:#ffd45e;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}#coach .l{animation:al 1.5s ease-in-out infinite}#coach .r{animation:ar 1.5s ease-in-out infinite}
+@media(orientation:landscape){#coach{bottom:8%}#coach .ph{width:112px;height:62px;margin:-31px 0 0 -56px}}
+@keyframes rock{0%,100%{transform:rotate(-24deg)}50%{transform:rotate(24deg)}}@keyframes roll{0%,100%{transform:translateX(-13px)}50%{transform:translateX(13px)}}
+@keyframes al{0%,100%{opacity:1}50%{opacity:.15}}@keyframes ar{0%,100%{opacity:.15}50%{opacity:1}}
 #diag{background:#17291de6;border-radius:14px;padding:12px 14px;margin:0 0 12px;font-size:14px;line-height:1.45}#diag b{display:block;font-size:16px;color:#ffd257}#facts{white-space:pre-line}#needle{position:relative;height:14px;border-radius:7px;background:#fff3;margin:9px 0}#needle i{position:absolute;left:50%;top:-3px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:#fff}#copydiag{border:0;background:none;text-decoration:underline;min-height:44px;padding:0;color:#fff}
 #tiltoff{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);padding:9px 16px;border-radius:20px;background:#b8391ce6;font-size:15px;font-weight:700;pointer-events:none;display:none;white-space:nowrap}
 #perf{font-size:13px;opacity:.85;margin-top:8px}
@@ -61,9 +68,10 @@ h1{font-size:clamp(46px,9vw,78px);font-weight:900;letter-spacing:-.035em;line-he
 <div id="notice"></div>
 <div id="tiltoff">Tilt is off. Drag to steer.</div>
 <div id="stick"><div id="knob"></div></div>
+<div id="coach" aria-hidden="true"><svg viewBox="0 0 190 150"><path class="l" d="M34 34Q8 74 32 112M32 112l-17-7M32 112l3-18"/><path class="r" d="M156 34Q182 74 158 112M158 112l17-7M158 112l-3-18"/></svg><div class="ph"></div></div>
 <div id="overlay"><div id="panel">
   <h1 id="heading">STAMPEDE</h1>
-  <p id="description">A beautiful world. A terrible elephant. Drag anywhere to steer.</p>
+  <p id="description">A beautiful world. A terrible elephant. <span id="how">Drag anywhere to steer.</span></p>
   <div id="stats"></div>
   <div class="choice" id="worlds"><button data-world="big" class="active">Big planet</button><button data-world="small">Small planet</button></div>
   <div class="choice" id="control" hidden><button data-ctl="touch" class="active">Drag</button><button data-ctl="tilt">Tilt</button><button id="check">Test tilt</button></div>
@@ -78,7 +86,7 @@ h1{font-size:clamp(46px,9vw,78px);font-weight:900;letter-spacing:-.035em;line-he
 'use strict';
 /* STAMPEDE iteration 06. One file, no dependencies, WebGL2.
    Sections: 1 maths, 2 meshes and prefabs, 3 world, 4 destruction, 5 audio, 6 simulation, 7 rendering, 8 input and UI */
-const VERSION='Iteration 06';
+const VERSION='Iteration 06.1';
 const $=s=>document.getElementById(s), canvas=$('view');
 function fatal(msg){$('fail').textContent=msg;$('fail').style.display='block';}
 const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
@@ -476,7 +484,7 @@ function trumpet(){if(!ready()||trumpetT>0)return;trumpetT=6;try{const t=audio.c
 const TURN=2.35; // rad/s at full lock (Prototype 01: 2.05)
 function tick(real){if(mode==='playing'){
   elapsed+=real;slowCool-=real;trumpetT-=real;let dt=real;if(slow>0){slow-=real;dt*=.22;} // impact freeze never stretches the round clock
-  const want=clamp(steerIn+(pointer===null?tiltIn:0)+(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),-1,1);steer+=(want-steer)*ease(16,real);
+  const want=clamp(steerIn+(byTilt?tiltIn:0)+(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),-1,1);steer+=(want-steer)*ease(16,real);
   const r=norm(cross(dir,player)),old=player,top=(16+Math.min(chain,18)*.16)*(1-wade*.12);pace+=(top-pace)*ease(2.6,dt);const speed=pace;dir=add(mul(dir,Math.cos(steer*TURN*dt)),mul(r,Math.sin(steer*TURN*dt)));
   player=norm(add(mul(player,Math.cos(speed*dt/R)),mul(dir,Math.sin(speed*dt/R))));if(dot(kick,kick)>.05){player=norm(add(player,mul(kick,dt/R)));kick=mul(kick,Math.exp(-6*dt));}dir=tangent(dir,player);sunT=tangent(sunT,player);camDir=tangent(mix(tangent(camDir,player),dir,ease(5.5,dt)),player);
   distance+=speed*dt;wade+=(clamp(water(player)/3,0,1)-wade)*ease(8,dt);chainTime-=dt;if(chainTime<=0)chain=0;const g0=Math.floor(gait/Math.PI);gait+=dt*(2.8+speed*.42);if(Math.floor(gait/Math.PI)!==g0){shake=Math.max(shake,.1);const side=norm(cross(dir,player));if(water(player)>0){splash(mul(player,R+.1),player,7,1);sound('water',.35);}else step();if(water(player)<=0)for(const s of [-1,1])puff(add(mul(player,R+.2),add(mul(side,s*.8),mul(dir,-1))),add(mul(player,.8),mul(dir,2)),.65,.7,[.78,.70,.50],.32);}
@@ -659,7 +667,7 @@ function calibrate(){tilt.cal=12;tilt.sum=0;tilt.zero=clamp(tilt.lean,-12,12);}
 const wait=ms=>new Promise(k=>setTimeout(k,ms));
 const inApp=/iPhone|iPad/.test(navigator.userAgent)&&!/Safari\//.test(navigator.userAgent);
 const SAFARI=(inApp?'You are inside an app, and it blocks tilt.':window.top===window?'This iPhone refused motion for this page. Close the tab, reopen the page and tap Allow.':'This preview blocks tilt without asking you. You did nothing wrong.')+' For now, drag to steer.';
-function setControl(c,note=''){control=c;tiltIn=0;$('note').textContent=note;document.querySelectorAll('[data-ctl]').forEach(x=>x.classList.toggle('active',x.dataset.ctl===c));}
+function setControl(c,note=''){control=c;if($('how'))$('how').textContent=c==='tilt'?'Tilt your phone to steer.':'Drag anywhere to steer.';tiltIn=0;$('note').textContent=note;document.querySelectorAll('[data-ctl]').forEach(x=>x.classList.toggle('active',x.dataset.ctl===c));}
 // must be called from a tap. Resolves true once real sensor readings arrive; tilt.why says what stopped it.
 function fail(why,msg){tilt.why=why;setControl('touch',msg);return false;}
 async function enableTilt(){if(tilt.on&&tilt.seen)return true;tilt.why='';
@@ -689,16 +697,23 @@ function perfText(){if(frames.length<30)return '';const s=frames.slice().sort((a
 function finish(){mode='results';sleepOk();$('hud').classList.remove('on');$('stick').style.display='none';let best=score,fresh=false;if(duration){try{const key='stampede-best-'+(worldKey==='big'?'big-':'')+duration,old=Number(localStorage.getItem(key)||0);fresh=score>old&&old>0;best=Math.max(score,old);localStorage.setItem(key,best);}catch(e){}}
  $('heading').textContent=score.toLocaleString('en-US');$('description').textContent=fresh?'New best. Nothing is safe.':broken<20?'A light stroll, by elephant standards.':'Total chaos.';
  $('stats').innerHTML=`<b>${broken}</b> destroyed, <b>${structures}</b> structures, <b>${trees}</b> trees<br><b>${secondary}</b> chain-reaction hits, longest chain <b>${bestChain}</b><br><b>${Math.round(distance)} m</b> rampaged${duration?`, best score <b>${best.toLocaleString('en-US')}</b>`:''}`;$('go').textContent='Stampede again';$('perf').textContent=perfText();$('copy').style.display='inline-block';$('copy').textContent='Copy test report';$('overlay').style.display='flex';}
-$('copy').onclick=async()=>{const s=`STAMPEDE ${VERSION}, ${world.name}\nScore ${score}, ${duration?duration+' s':'free roam'}, steering ${control}${control==='tilt'?` (centre ${Math.round(tilt.zero)} deg)`:''}, ${broken} destroyed, ${secondary} secondary, longest chain ${bestChain}\n${perfText()}\nView ${innerWidth}x${innerHeight} @${devicePixelRatio}\n${navigator.userAgent}`;try{await navigator.clipboard.writeText(s);$('copy').textContent='Copied';}catch(e){$('copy').textContent='Copy blocked, take a screenshot';}};
+$('copy').onclick=async()=>{const s=`STAMPEDE ${VERSION}, ${world.name}\nScore ${score}, ${duration?duration+' s':'free roam'}, steering ${steeringLine()}, ${broken} destroyed, ${secondary} secondary, longest chain ${bestChain}\n${perfText()}\nView ${innerWidth}x${innerHeight} @${devicePixelRatio}\n${navigator.userAgent}`;try{await navigator.clipboard.writeText(s);$('copy').textContent='Copied';}catch(e){$('copy').textContent='Copy blocked, take a screenshot';}};
 $('stop').onclick=()=>{if(mode==='playing'){ending=1.4;finish();}};
 document.querySelectorAll('[data-sec]').forEach(b=>b.onclick=()=>{selected=Number(b.dataset.sec);document.querySelectorAll('[data-sec]').forEach(x=>x.classList.toggle('active',x===b));});
-$('go').onclick=async()=>{if(busy||mode==='playing'||mode==='ending')return;initAudio();if(control==='tilt'&&matchMedia('(pointer:coarse)').matches){busy=true;const good=await enableTilt();busy=false;if(!good)return;calibrate();}$('diag').hidden=true;stayAwake();duration=selected;reset();frames=[];adapt.t=adapt.n=0;adapt.log={};mode='playing';$('hud').classList.add('on');$('overlay').style.display='none';$('notice').style.opacity=0;initAudio();setTimeout(trumpet,60);};
+$('go').onclick=async()=>{if(busy||mode==='playing'||mode==='ending')return;initAudio();if(control==='tilt'&&matchMedia('(pointer:coarse)').matches){busy=true;const good=await enableTilt();busy=false;if(!good)return;calibrate();}$('diag').hidden=true;stayAwake();duration=selected;reset();frames=[];adapt.t=adapt.n=0;adapt.log={};startSteering();mode='playing';$('hud').classList.add('on');$('overlay').style.display='none';$('notice').style.opacity=0;initAudio();setTimeout(trumpet,60);};
 $('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'Sound off':'Sound on';if(muted){if(audio)audio.suspend().catch(()=>{});}else initAudio();};
 // steering: drag anywhere. The anchor follows the finger past full lock, so reversing direction responds at once.
-var pointer=null,origin=0;const REACH=48;
-canvas.addEventListener('pointerdown',e=>{if(mode!=='playing')return;e.preventDefault();pointer=e.pointerId;origin=e.clientX;steerIn=0;try{canvas.setPointerCapture(pointer);}catch(_){}const s=$('stick').style;s.display='block';s.left=e.clientX+'px';s.top=e.clientY+'px';$('knob').style.transform='';});
-canvas.addEventListener('pointermove',e=>{if(e.pointerId!==pointer)return;let x=e.clientX-origin;if(Math.abs(x)>REACH){origin+=x-Math.sign(x)*REACH;x=Math.sign(x)*REACH;$('stick').style.left=origin+'px';}const k=x/REACH,a=Math.abs(k);steerIn=a<.05?0:Math.sign(k)*Math.pow((a-.05)/.95,1.25);$('knob').style.transform=`translateX(${k*33}px)`;});
-function release(e){if(e.pointerId===pointer){pointer=null;steerIn=0;$('stick').style.display='none';}}
+/* A tilt run stays a tilt run. A tap or a brief drag steers nothing and brings the rocking phone back; only a drag that is clearly
+   meant (50 px, held for 0.6 s) hands the run to the thumb, and then tilt is ignored until the next run. */
+var pointer=null,origin=0,byTilt=false,coach=0,leaned=0,firstTilt=0,strays=0,switched=0,downX=0,downAt=0,reachMax=0;const REACH=48;
+function startSteering(){byTilt=control==='tilt'&&tilt.on;coach=byTilt?99:0;leaned=firstTilt=strays=switched=0;pointer=null;}
+function toThumb(x,y){byTilt=false;coach=0;switched=elapsed;origin=x;showStick(x,y);notice('Thumb steering');}
+function showStick(x,y){const s=$('stick').style;s.display='block';s.left=x+'px';s.top=y+'px';$('knob').style.transform='';}
+function coaching(dt){if(mode!=='playing'||!byTilt)coach=0;else{if(Math.abs(tiltIn)>.3){leaned+=dt;if(!firstTilt)firstTilt=Math.max(.1,elapsed);}if(coach>0){coach-=dt;if(coach>50?leaned>.45&&elapsed>1.6||elapsed>9:false)coach=0;}}$('coach').classList.toggle('on',coach>0);}
+function steeringLine(){const a=control==='tilt'?`tilt (centre ${Math.round(tilt.zero)} deg, first tilt ${firstTilt?firstTilt.toFixed(1)+' s':'never'}, ${strays} stray touches)`:'thumb';return switched?`${a}, SWITCHED TO THUMB at ${switched.toFixed(1)} s`:a;}
+canvas.addEventListener('pointerdown',e=>{if(mode!=='playing')return;e.preventDefault();pointer=e.pointerId;origin=downX=e.clientX;downAt=e.timeStamp;reachMax=0;steerIn=0;try{canvas.setPointerCapture(pointer);}catch(_){}if(!byTilt)showStick(e.clientX,e.clientY);});
+canvas.addEventListener('pointermove',e=>{if(e.pointerId!==pointer)return;if(byTilt){reachMax=Math.max(reachMax,Math.abs(e.clientX-downX));if(reachMax>=50&&e.timeStamp-downAt>=600)toThumb(e.clientX,e.clientY);else{if(reachMax>12&&coach<=0)coach=1.9;return;}}let x=e.clientX-origin;if(Math.abs(x)>REACH){origin+=x-Math.sign(x)*REACH;x=Math.sign(x)*REACH;$('stick').style.left=origin+'px';}const k=x/REACH,a=Math.abs(k);steerIn=a<.05?0:Math.sign(k)*Math.pow((a-.05)/.95,1.25);$('knob').style.transform=`translateX(${k*33}px)`;});
+function release(e){if(e.pointerId===pointer){if(byTilt&&mode==='playing'){strays++;if(coach<=0)coach=1.9;}pointer=null;steerIn=0;$('stick').style.display='none';}}
 for(const n of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(n,release);
 for(const n of ['touchstart','touchmove'])canvas.addEventListener(n,e=>e.preventDefault(),{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('contextmenu',e=>e.preventDefault());
@@ -706,7 +721,7 @@ addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=true;if(k.sta
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 addEventListener('blur',()=>{keys={};steerIn=0;pointer=null;$('stick').style.display='none';});
 document.addEventListener('visibilitychange',()=>{last=0;if(document.hidden){if(audio)audio.suspend().catch(()=>{});}else if(mode==='playing')initAudio();});
-let last=0;function frame(ms){const raw=last?ms-last:0,real=Math.min(.2,raw/1000);last=ms;if(mode==='playing'&&raw>0&&raw<500){frames.push(raw);quality(raw);}let left=real;while(left>1e-6){const dt=Math.min(.025,left);tick(dt);left-=dt;}draw(ms/1000,real||.016);const gauge=mode==='playing'&&control==='tilt'&&tilt.seen&&pointer===null;$('stick').classList.toggle('tilt',gauge);$('tiltoff').style.display=mode==='playing'&&tilt.why&&elapsed<5?'block':'none';if(gauge)$('knob').style.transform=`translateX(${tiltIn*33}px)`;requestAnimationFrame(frame);}
+let last=0;function frame(ms){const raw=last?ms-last:0,real=Math.min(.2,raw/1000);last=ms;if(mode==='playing'&&raw>0&&raw<500){frames.push(raw);quality(raw);}let left=real;while(left>1e-6){const dt=Math.min(.025,left);tick(dt);left-=dt;}draw(ms/1000,real||.016);coaching(real);$('tiltoff').style.display=mode==='playing'&&tilt.why&&elapsed<5?'block':'none';requestAnimationFrame(frame);}
 setWorld(worldKey);requestAnimationFrame(frame);
 </script>
 </body>
