@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <title>STAMPEDE</title>
 <meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="STAMPEDE"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>if('serviceWorker' in navigator&&window.isSecureContext)addEventListener('load',()=>setTimeout(()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(r=>{r.active&&r.active.postMessage('keep');if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}).catch(()=>{});},1500));</script>
 <meta name="claude:search" content="STAMPEDE is a playable 3D browser game prototype. You steer an unstoppable elephant freely around a small round planet of forests, markets, villages, farms, harbours and ruins, smashing everything in 30, 60 or 120 second runs or free roam. Tilt the phone, drag, or use arrow keys to steer. An open-world destruction sandbox, similar in spirit to Katamari or Goat Simulator.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -76,7 +79,7 @@ h1{font-size:clamp(46px,9vw,78px);font-weight:900;letter-spacing:-.035em;line-he
 'use strict';
 /* STAMPEDE. One file, no dependencies, WebGL2.
    Sections: 1 maths, 2 meshes and prefabs, 3 world, 4 destruction, 5 audio, 6 simulation, 7 rendering, 8 input and UI */
-const VERSION='Iteration 40';
+const VERSION='Iteration 41';
 const $=s=>document.getElementById(s), canvas=$('view');
 function fatal(msg){$('fail').textContent=msg;$('fail').style.display='block';}
 const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
@@ -1826,8 +1829,9 @@ addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 addEventListener('blur',()=>{keys={};steerIn=0;pointer=null;$('stick').style.display='none';});
 document.addEventListener('visibilitychange',()=>{last=0;if(document.hidden){if(audio)audio.suspend().catch(()=>{});}else if(mode==='playing')initAudio();});
 let thinned=false,fx=1,pace0=0,paceNow=0;function thin(raw){paceNow=paceNow?paceNow*.88+raw*.12:raw;if(elapsed>1.5)pace0=pace0?Math.min(pace0*1.0004,paceNow):paceNow;if(pace0&&paceNow>Math.max(24,pace0*1.22))fx=Math.max(.3,fx-.05),thinned=true;else fx=Math.min(1,fx+.006);}
-let slowLog=[],secs=[],work=[0,0];
-function diary(raw){const k=Math.floor(elapsed/10),c=secs[k]||(secs[k]={n:0,ms:0,slow:0,sim:0,draw:0});c.n++;c.ms+=raw;c.sim+=work[0];c.draw+=work[1];if(raw>45){c.slow++;slowLog.push([raw,`${elapsed.toFixed(1)} s ${Math.round(raw)} ms (code ${Math.round(work[0]+work[1])}, ${Math.round(tris/1000)}k tris, ${pieces.length}+${bodies.length} pieces, ${puffs.length} dust, ${playing.length} sounds${kitTime?'':', loading'}, level ${tiers.length-tier}${lastBig.t>=0&&elapsed-lastBig.t<1.5&&elapsed>=lastBig.t?`, ${lastBig.type} broke ${(elapsed-lastBig.t).toFixed(1)} s before`:''}${dam&&dam.t>=0&&dam.t<12?', flood running':''}${titans.length?', giant falling':''}${fresh?', first '+fresh:''}${elapsed-tierAt<.4?', level just changed':''})`]);if(slowLog.length>60){slowLog.sort((a,b)=>b[0]-a[0]);slowLog.length=30;}}}
+let slowLog=[],secs=[],work=[0,0],lostAt=-1e9,lostWhy='';
+for(const [o,n] of [[window,'blur'],[window,'focus'],[window,'resize'],[document,'visibilitychange']])o.addEventListener(n,()=>{lostAt=performance.now();lostWhy=n;});
+function diary(raw){const k=Math.floor(elapsed/10),c=secs[k]||(secs[k]={n:0,ms:0,slow:0,sim:0,draw:0});c.n++;c.ms+=raw;c.sim+=work[0];c.draw+=work[1];if(raw>45){c.slow++;slowLog.push([raw,`${elapsed.toFixed(1)} s ${Math.round(raw)} ms (code ${Math.round(work[0]+work[1])}, ${Math.round(tris/1000)}k tris, ${pieces.length}+${bodies.length} pieces, ${puffs.length} dust, ${playing.length} sounds${kitTime?'':', loading'}, level ${tiers.length-tier}${lastBig.t>=0&&elapsed-lastBig.t<1.5&&elapsed>=lastBig.t?`, ${lastBig.type} broke ${(elapsed-lastBig.t).toFixed(1)} s before`:''}${dam&&dam.t>=0&&dam.t<12?', flood running':''}${titans.length?', giant falling':''}${fresh?', first '+fresh:''}${elapsed-tierAt<6&&elapsed>=tierAt?`, level changed ${(elapsed-tierAt).toFixed(1)} s before`:''}${performance.now()-lostAt<4000?', '+lostWhy:''})`]);if(slowLog.length>60){slowLog.sort((a,b)=>b[0]-a[0]);slowLog.length=30;}}}
 const diaryText=()=>secs.length?'By 10 s: '+Array.from(secs,(c,k)=>c?`${k*10}s ${Math.round(1000*c.n/c.ms)}fps, ${c.slow} slow, code ${(c.sim/c.n).toFixed(1)}+${(c.draw/c.n).toFixed(1)} ms`:'').filter(Boolean).join(' | ')+(slowLog.length?'\nSlowest: '+slowLog.sort((a,b)=>b[0]-a[0]).slice(0,5).map(q=>q[1]).join('; '):''):'';
 let last=0;function frame(ms){const raw=last?ms-last:0,real=Math.min(.2,raw/1000);last=ms;if(mode==='playing'&&raw>0&&raw<500){frames.push(raw);quality(raw);thin(raw);diary(raw);}if(mode==='playing'&&raw<1000)elapsed+=raw/1000-real; // a stutter never stretches the round
  const w0=performance.now();let left=real;while(left>1e-6){const dt=Math.min(.025,left);tick(dt);left-=dt;}const w1=performance.now();draw(ms/1000,real||.016);work=[w1-w0,performance.now()-w1];coaching(real);ambience(real||.016);$('tiltoff').style.display=mode==='playing'&&tilt.why&&elapsed<5?'block':'none';requestAnimationFrame(frame);}
