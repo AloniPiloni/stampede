@@ -79,7 +79,7 @@ h1{font-size:clamp(46px,9vw,78px);font-weight:900;letter-spacing:-.035em;line-he
 'use strict';
 /* STAMPEDE. One file, no dependencies, WebGL2.
    Sections: 1 maths, 2 meshes and prefabs, 3 world, 4 destruction, 5 audio, 6 simulation, 7 rendering, 8 input and UI */
-const VERSION='Iteration 41';
+const VERSION='Iteration 41.1';
 const $=s=>document.getElementById(s), canvas=$('view');
 function fatal(msg){$('fail').textContent=msg;$('fail').style.display='block';}
 const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
@@ -772,7 +772,8 @@ let nearAt=null;function refreshNear(){if(nearAt&&dot(nearAt,player)>arc(5.2))re
 /* ---------- 4. destruction ---------- */
 const MAXP=340, MAXR=4500, rubble=new Float32Array(MAXR*16), rubbleMesh=new Array(MAXR);let rubbleN=0,rubbleAt=0;
 const meshName=['box','ball','leaf','cyl','cone'];
-function puff(p,v,size,life,col,a=.5){if(storm&&col[0]<.85){col=mix(col,[.23,.20,.17],.78);life*=.6;a*=.62;}if(puffs.length>380)puffs.shift();puffs.push({p,v,size:size*1.55,life:life*1.9,max:life*1.9,col,a:a*.72,r:ch()});}
+const DUST=.8; // how thick every dust cloud is
+function puff(p,v,size,life,col,a=.5){if(storm&&col[0]<.85){col=mix(col,[.23,.20,.17],.78);life*=.6;a*=.62;}if(puffs.length>380)puffs.shift();puffs.push({p,v,size:size*1.55,life:life*1.9,max:life*1.9,col,a:a*.72*DUST,r:ch()});}
 // chips and splinters too small to simulate: they just fly, fall and vanish
 function grit(p,u,h,n,col,power){for(let i=0;i<n;i++){if(puffs.length>380)return;const l=cr(.5,1.1);puffs.push({p:add(p,V(cr(-.7,.7),cr(-.7,.7),cr(-.7,.7))),v:add(add(mul(u,cr(2,9)),mul(h,cr(0,13)*power)),V(cr(-5,5),cr(-5,5),cr(-5,5))),size:cr(.025,.085),life:l,max:l,col:mul(col,cr(.5,1)),a:2,g:1,r:0});}}
 // what each material breaks into, and how much of its paint it keeps
