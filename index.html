@@ -80,7 +80,7 @@ h1{font-size:clamp(46px,9vw,78px);font-weight:900;letter-spacing:-.035em;line-he
 'use strict';
 /* STAMPEDE. One file, no dependencies, WebGL2.
    Sections: 1 maths, 2 meshes and prefabs, 3 world, 4 destruction, 5 audio, 6 simulation, 7 rendering, 8 input and UI */
-const VERSION='Iteration 63';
+const VERSION='Iteration 64';
 const $=s=>document.getElementById(s), canvas=$('view');
 function fatal(msg){$('fail').textContent=msg;$('fail').style.display='block';}
 const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
@@ -1829,7 +1829,7 @@ function inSight(u,h){const P=mul(u,R+h),e=sub(P,eyeAt),z=dot(e,dir),x=dot(e,nor
 function stalk(dt){if(!world.lairs||!world.lairs.length)return;lookT-=dt;unseen+=dt;if(lookT>0)return;lookT=.25;const T=beasts.filter(b=>b.wild);if(T.some(b=>{const d=dist(b.u,player);return d<40&&b.st!==7&&inSight(b.u,1.2);})){unseen=0;nextShow=cr(42,66);return;}
  if(unseen<nextShow||air||T.some(b=>dist(b.u,player)<34))return;const b=T.reduce((a,c)=>{const d=dist(c.u,player);return d>62&&(!a||d<a.d)?{c,d}:a;},null);if(!b)return;const rt=norm(cross(dir,player)),at=(x,z)=>norm(add(mul(player,R),add(mul(dir,z),mul(rt,x))));
  for(let i=0;i<14;i++){const z=cr(15,36),x=cr(-1,1)*(z+10)*Math.min(.95,viewTan+.25),sd=Math.sign(x),lane=(3.2+z*.26)*sd,u=at(x,z);if(Math.abs(x-lane)>15||water(u)>-2||groundAt(u)>.6||near.some(o=>!o.dead&&o.type!=='fern'&&o.type!=='deck'&&dist(o.u,u)<o.rad*o.s*.85+1)||inSight(u,1.2)||inSight(u,.4)||!inSight(at(lane,z+5),1.1))continue;const c=b.c;c.u=c.home=c.w0=u;c.st=3;c.c=0;c.y=c.vy=0;c.birds=true;c.side=sd;c.zig=4;c.cross=0;c.v2=undefined;c.f=tangent(add(mul(dir,.7),mul(rt,Math.sign(lane-x))),u);cries=0;roar(.8);return;}}
-function prowl(b,dt){b.c+=dt;const d=dist(b.u,player),on=mode==='playing'&&!dropping,to=d>.2?tangent(sub(player,b.u),b.u):b.f,go=n=>{b.st=n;b.c=0;},rt=norm(cross(dir,player)),T9=world.temple,step=v=>{let n=norm(add(b.u,mul(b.f,v*dt/R)));if(water(n)>-1.5){b.f=tangent(spin(b.f,b.u,1.2),b.u);n=b.u;}b.u=n;};
+function prowl(b,dt){b.c+=dt;const d=dist(b.u,player),on=mode==='playing'&&!dropping,to=d>.2?tangent(sub(player,b.u),b.u):b.f,go=n=>{b.st=n;b.c=0;},rt=norm(cross(dir,player)),T9=world.temple,step=v=>stroll(b,v,dt,-1.5,99);
  if(b.wild){if(b.w0){b.step+=dist(b.u,b.w0);if(b.step>1.25&&b.y<.4&&b.st!==4&&b.st!==5){b.step=0;b.pn=(b.pn||0)+1;prints.push(pawAt(b.u,b.f,b.pn));if(prints.length>70)prints.shift();}}b.w0=b.u;}else if(b.st<2&&!b.off&&dist(b.u,T9.at(...TEMPLE.dais))>2.2)b.off=true;
  if(b.st===7){if(dist(b.u,b.home)>7)b.f=tangent(mix(b.f,tangent(sub(b.home,b.u),b.u),ease(1.6,dt)),b.u);else b.f=tangent(spin(b.f,b.u,Math.sin(b.t*.4+b.side)*.5*dt),b.u);step(1.3);skirt(b,1);
   if(on&&d<72&&!b.birds){b.birds=true;for(let i=0;i<9;i++){const [x]=basis(b.u,i*.7+b.t),q=beast('bird',norm(add(b.u,mul(x,cr(1,4)/R))),x,x);if(q){q.y=cr(1,3);q.vy=cr(7,11);q.fear=cr(4,6);q.hue=1;}}}
@@ -1902,7 +1902,14 @@ function drawBand(b){if(b.gir)return drawGiraffe(b);const u=b.u,f=b.f,S=b.s,st=b
 /* The stubborn bull. It lifts its head, turns its flank to the elephant, lowers its horns and will not move, until it does.
    st: 0 grazing, 1 staring, 2 braced, 3 running, 4 bowled over, 5 on its back, 6 on its feet again and offended.
    It never comes at the elephant and never stops it; it is only the last to leave. */
-function stroll(b,v,dt){const n=norm(add(b.u,mul(b.f,v*dt/R)));if(water(n)>-2||groundAt(n)>1.2){b.f=tangent(spin(b.f,b.u,b.side*1.3),b.u);b.side*=ch()<.3?-1:1;}else b.u=n;b.f=tangent(b.f,b.u);}
+/* One way to walk for every animal on the move. Deeper water and steeper ground turn it aside, but where it already stands on a bank, a step or in
+   the shallows it may always go level or down, so it can leave. It picks one way round and keeps to it for a moment, and turns no faster than it could. */
+function stroll(b,v,dt,wet=-2,top=1.2){const w0=water(b.u),g0=groundAt(b.u),bad=(f,m)=>{const n=norm(add(b.u,mul(f,m/R))),w=water(n),g=groundAt(n);return w>wet&&w>w0-.02||g>top&&g>g0+.25*m;},
+  old=b.wf&&b.t-b.wt<.2?tangent(b.wf,b.u):tangent(b.f,b.u),look=Math.max(1.4,v*.16);let want=tangent(b.f,b.u);
+ if(b.wd>0){b.wd-=dt;want=tangent(b.wv,b.u);}
+ if(bad(want,look)){let best=null;const q=b.wd>0?b.wq:dot(cross(old,want),b.u)<0?-1:1;for(let k=1;k<=7&&!best;k++)for(const e of [q,-q]){const f=spin(want,b.u,e*k*.42);if(!bad(f,look)){best=f;b.wq=e;break;}}if(best){b.wv=want=best;b.wd=.8;}else want=old;}
+ const a=Math.atan2(dot(cross(old,want),b.u),clamp(dot(old,want),-1,1)),live1=b.t-b.wt<.2;b.wr=live1?(b.wr||0)+(clamp(a/dt,-6.5,6.5)-(b.wr||0))*ease(14,dt):clamp(a/dt,-6.5,6.5);if(b.wr*a>0&&Math.abs(b.wr*dt)>Math.abs(a))b.wr=a/dt;b.f=tangent(spin(old,b.u,b.wr*dt),b.u);
+ if(!bad(b.f,v*dt+.05))b.u=norm(add(b.u,mul(b.f,v*dt/R)));b.f=tangent(b.f,b.u);b.wf=b.f;b.wt=b.t;}
 function snort(b,k=1){const g=mul(b.f,1.9*b.s);for(const q of [-1,1])puff(add(mul(b.u,R+(b.st===2?.7:2.2)*b.s),add(g,mul(norm(cross(b.f,b.u)),q*.15))),add(mul(b.f,cr(2,3.5)*k),mul(b.u,-.6)),.32,.55,[.86,.83,.78],.42);}
 function standFast(b,dt){b.c+=dt;const d=dist(b.u,player),on=mode==='playing'&&!dropping,to=d>.2?tangent(sub(player,b.u),b.u):b.f,go=n=>{b.st=n;b.c=0;},rt=norm(cross(dir,player)),side=norm(cross(to,b.u)),show=q=>tangent(add(mul(side,b.side),mul(to,q)),b.u);
  if((b.st===1||b.st===2)&&on&&duel>.15&&d<30){const x=dot(sub(b.u,player),rt)*R*duelSide;if(x<2.9&&x>-4){const n=norm(add(b.u,mul(rt,duelSide*2.6*dt/R)));if(water(n)<-2)b.u=n;}}
@@ -1922,7 +1929,7 @@ function shy(b,dt){b.c+=dt;const d=dist(b.u,player),on=mode==='playing'&&!droppi
  else if(b.st===1){b.f=tangent(mix(b.f,to,ease(3,dt)),b.u);if(b.c>(calf?.25:.5)){b.st=3;b.c=0;}}
  else if(b.st===3){const near1=clamp(1-(d-6)/16,0,1),w=norm(add(mul(to,-1+.75*near1),mul(tangent(b.rt||rt,b.u),.8+near1)));b.f=tangent(mix(b.f,w,ease(6,dt)),b.u);stroll(b,on?Math.min(15,Math.max(4,fleeCap())):5,dt);if(calf&&b.y===0&&ch()<dt*1.6)b.vy=3;if(ch()<dt*8)puff(mul(b.u,R+.12),mul(b.f,-1.2),calf?.3:.45,.6,underfoot()[1],.35);if(d>58)b.st=0,b.home=b.u;}
  if(b.vy||b.y>0){b.vy-=18*dt;b.y=Math.max(0,b.y+b.vy*dt);if(!b.y)b.vy=0;}
- if(on&&d<4.6){const e=tangent2(sub(b.u,player),player),x=dot(e,rt),q=Math.sign(x)||b.side,g=dot(e,dir);b.st=3;b.rt=mul(rt,q);b.f=tangent(add(mul(rt,q),mul(dir,.5)),b.u);b.u=norm(add(mul(player,R),add(mul(rt,q*Math.min(4.7,Math.max(Math.abs(x)*R,Math.sqrt(Math.max(0,4.62*4.62-g*g*R*R))))),mul(dir,g*R))));}}
+ if(on&&d<4.6){const e=tangent2(sub(b.u,player),player),x=dot(e,rt),q=Math.abs(x)*R<1.5&&b.rt&&b.st===3?Math.sign(dot(b.rt,rt))||b.side:Math.sign(x)||b.side,g=dot(e,dir);b.st=3;b.rt=mul(rt,q);b.f=tangent(mix(b.f,norm(add(mul(rt,q),mul(dir,.5))),ease(12,dt)),b.u);b.u=norm(add(mul(player,R),add(mul(rt,q*Math.min(4.7,Math.max(Math.abs(x)*R,Math.sqrt(Math.max(0,4.62*4.62-g*g*R*R))))),mul(dir,g*R))));}}
 // the market herd: near black to red-brown, no two quite alike. In the gallop the legs stretch and gather in turn.
 const COATS=[[.215,.185,.170],[.170,.150,.142],[.285,.215,.175],[.330,.225,.165],[.200,.178,.170],[.250,.200,.170]];
 function drawOx(b){const u=b.u,f=b.f,S=b.s,st=b.st,g=b.t*13.5,run=st===3,up=run&&b.y>.45,lite=len(sub(mul(u,R),eyeAt))>15?'~':'',B0=[norm(cross(f,u)),u,f],E=st===4?euler(0,0,b.roll):st===5?euler(0,Math.sin(b.t*7)*.05,1.35+Math.sin(b.t*9)*.07):up?euler(clamp(-b.vy*.05,-.22,.25),0,0):run?euler(.065*rock4(cycle(g)),0,0):euler(0,0,Math.sin(b.t*1.1)*.006),B=E.map(v=>inFrame(B0,v)),O=mul(u,R+b.y+standH(b)-clamp(water(u)/3,0,1)*.95*S+(run&&!up?(RIG.ox.up+.10*hop(cycle(g)))*S:st===4?.7*S:st===5?.55*S:0)),tint=V(...COATS[b.coat]);
